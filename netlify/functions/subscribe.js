@@ -2,6 +2,24 @@ const https = require("https");
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const SEGMENT_ID = process.env.RESEND_SEGMENT_ID;
+const SITEVERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+
+// Bots posted straight to this function in December 2026, adding strangers'
+// addresses and sending each of them the welcome email. Cloudflare Turnstile
+// checks every signup before anyone is added or emailed.
+async function passesBotCheck(token, ip) {
+  if (!token) return false;
+  try {
+    const form = new URLSearchParams({ secret: process.env.TURNSTILE_SECRET_KEY, response: token });
+    if (ip) form.set("remoteip", ip);
+    const res = await fetch(SITEVERIFY, { method: "POST", body: form.toString(), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+    const answer = await res.json();
+    return answer.success === true;
+  } catch (err) {
+    console.error("Turnstile check failed:", err.message);
+    return false;
+  }
+}
 
 function resendRequest(path, body) {
   return new Promise((resolve, reject) => {
@@ -40,7 +58,7 @@ exports.handler = async (event) => {
     return { statusCode: 405, body: "Method not allowed" };
   }
 
-  if (!RESEND_API_KEY || !SEGMENT_ID) {
+  if (!RESEND_API_KEY || !SEGMENT_ID || !process.env.TURNSTILE_SECRET_KEY) {
     return { statusCode: 500, body: "Server misconfigured" };
   }
 
@@ -63,6 +81,12 @@ exports.handler = async (event) => {
       return { statusCode: 302, headers: { Location: "/subscribed/" }, body: "" };
     }
   } catch {}
+
+  const params = new URLSearchParams(event.body);
+  const ip = (event.headers || {})["x-nf-client-connection-ip"];
+  if (!(await passesBotCheck(params.get("cf-turnstile-response"), ip))) {
+    return { statusCode: 302, headers: { Location: "/subscribe-error/" }, body: "" };
+  }
 
   try {
     await resendRequest("/contacts", {
