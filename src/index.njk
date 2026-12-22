@@ -32,6 +32,8 @@ description: "How AI is affecting the practice of science. A weekly curated link
             <input type="email" name="email" placeholder="you@example.com" required aria-label="Email address">
             <button type="submit">Subscribe</button>
         </div>
+        <div class="cf-turnstile" data-sitekey="{{ turnstile.siteKey }}" data-appearance="interaction-only"></div>
+        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
         <p class="subscribe-note">Weekly. Unsubscribe anytime. See our <a href="/privacy/">privacy policy</a>.</p>
     </form>
 </div>
